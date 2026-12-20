@@ -112,7 +112,7 @@ different sampling seeds (sent to Ollama/Groq/OpenRouter; Gemini's endpoint does
 - `rubber_stamp_overrides`: the TL said "accept" while the build was broken (we override and log it)
 - `failed_tests`, `error`, and a full trace per run in `results/runs/<spec>__<mode>__sN/` (`log.jsonl` has every prompt and reply, `trace.json` the plan and each round)
 
-## Design choices worth defending in the report
+## Design choices
 
 - **Real execution feedback.** Agents see a report from actually running the app (build, routes, and a replay of the example session with the real exception, file and line), not each other's opinions. This is what stops "agents politely agreeing".
 - **Public examples vs hidden tests.** Each spec has a short happy-path example session that is part of the brief every agent sees and is replayed by the build check. The hidden acceptance tests (validation, ordering, error cases) never enter any prompt; a test asserts that no test name appears in any logged prompt.
