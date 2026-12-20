@@ -1,0 +1,75 @@
+{
+ "id": "inventory",
+ "title": "Inventory and stock movements",
+ "difficulty": "medium-hard",
+ "n_tests": 23,
+ "required_endpoints": [
+  "POST /api/products",
+  "GET /api/products",
+  "GET /api/products/<id>",
+  "POST /api/products/<id>/adjust",
+  "GET /api/products/<id>/movements"
+ ],
+ "description": "Build a small inventory-tracking web application.\n\nFeatures:\n- Staff register products and adjust stock levels; every adjustment is recorded. The UI shows the products with their quantities (low stock stands out), a form to add products, and a form to adjust stock.\n- Data is stored in a database with separate tables for products and stock movements.\n\nAPI (use exactly these paths):\n- POST /api/products with JSON {\"name\": str, \"sku\": str, \"quantity\": int} -> 201 and {\"id\", \"name\", \"sku\", \"quantity\"}. name and sku must be non-blank strings (surrounding whitespace is trimmed) and quantity an integer >= 0 (a boolean is not an integer), otherwise 400 with {\"error\": ...}. A sku that is already in use -> 409.\n- GET /api/products -> 200, list of products ordered by id. The optional query parameter max_quantity=N returns only products whose quantity is <= N; N must be an integer, otherwise 400.\n- GET /api/products/<id> -> 200 with the product, 404 if unknown.\n- POST /api/products/<id>/adjust with JSON {\"delta\": int, \"reason\": str} -> 200 and the updated product. delta must be a non-zero integer (not a boolean) and reason a non-blank string, otherwise 400. Unknown product -> 404. If the change would make the quantity negative -> 409 and nothing changes.\n- GET /api/products/<id>/movements -> 200, a list of {\"delta\", \"reason\", \"quantity_after\"} in the order the adjustments were made; 404 if the product is unknown. The initial quantity is not a movement and rejected adjustments are not recorded.\n- A product's quantity never goes below zero.\n\nThe UI (served at /) must list the products with quantities, and let the user add products and adjust stock.",
+ "examples": [
+  {
+   "method": "POST",
+   "path": "/api/products",
+   "json": {
+    "name": "Widget",
+    "sku": "W-1",
+    "quantity": 5
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "name": "Widget",
+    "quantity": 5
+   },
+   "save": {
+    "product": "id"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/products/{product}/adjust",
+   "json": {
+    "delta": -2,
+    "reason": "sold"
+   },
+   "expect_status": 200,
+   "expect_json": {
+    "quantity": 3
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/products/{product}/adjust",
+   "json": {
+    "delta": 10,
+    "reason": "restock"
+   },
+   "expect_status": 200,
+   "expect_json": {
+    "quantity": 13
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/products/{product}/movements",
+   "expect_status": 200
+  },
+  {
+   "method": "GET",
+   "path": "/api/products",
+   "expect_status": 200
+  },
+  {
+   "method": "GET",
+   "path": "/api/products/{product}",
+   "expect_status": 200,
+   "expect_json": {
+    "quantity": 13
+   }
+  }
+ ]
+}

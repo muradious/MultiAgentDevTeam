@@ -1,0 +1,71 @@
+{
+ "id": "blog",
+ "title": "Blog with comments",
+ "difficulty": "medium",
+ "n_tests": 18,
+ "required_endpoints": [
+  "POST /api/posts",
+  "GET /api/posts",
+  "GET /api/posts/<id>",
+  "POST /api/posts/<id>/comments",
+  "DELETE /api/comments/<id>",
+  "DELETE /api/posts/<id>"
+ ],
+ "description": "Build a small blog web application with posts and comments.\n\nFeatures:\n- Authors write posts and readers comment on them. The UI lists posts newest first with their comment counts, shows a post with its comments, and lets the user add posts and comments and delete them.\n- Data is stored in a database with separate tables for posts and comments.\n\nAPI (use exactly these paths):\n- POST /api/posts with JSON {\"title\": str, \"body\": str} -> 201 and {\"id\", \"title\", \"body\", \"comment_count\": 0}. title and body must be non-blank strings, otherwise 400 with {\"error\": ...}. Surrounding whitespace is trimmed from the title.\n- GET /api/posts -> 200, list of posts in the same shape with their current comment_count, newest first (highest id first).\n- GET /api/posts/<id> -> 200 with the post and a \"comments\" list ordered oldest first, each {\"id\", \"post_id\", \"author\", \"text\"}; 404 if unknown.\n- POST /api/posts/<id>/comments with JSON {\"author\": str, \"text\": str} -> 201 and {\"id\", \"post_id\", \"author\", \"text\"}. Unknown post -> 404. Blank author or blank text -> 400. A text longer than 500 characters -> 400.\n- DELETE /api/comments/<id> -> 204; unknown comment -> 404.\n- DELETE /api/posts/<id> -> 204 and the post's comments are deleted with it; unknown post -> 404.\n\nThe UI (served at /) must list the posts with comment counts, show a post's comments, and let the user add and delete posts and comments.",
+ "examples": [
+  {
+   "method": "POST",
+   "path": "/api/posts",
+   "json": {
+    "title": "Hello",
+    "body": "First post"
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "title": "Hello",
+    "comment_count": 0
+   },
+   "save": {
+    "post": "id"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/posts/{post}/comments",
+   "json": {
+    "author": "Ann",
+    "text": "Nice"
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "author": "Ann"
+   },
+   "save": {
+    "comment": "id"
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/posts/{post}",
+   "expect_status": 200,
+   "expect_json": {
+    "title": "Hello"
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/posts",
+   "expect_status": 200
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/comments/{comment}",
+   "expect_status": 204
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/posts/{post}",
+   "expect_status": 204
+  }
+ ]
+}

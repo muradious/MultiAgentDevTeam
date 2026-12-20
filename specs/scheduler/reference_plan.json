@@ -1,0 +1,136 @@
+{
+ "contract": {
+  "tables": [
+   {
+    "name": "tasks",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "title TEXT NOT NULL",
+     "estimate_hours INTEGER NOT NULL",
+     "done INTEGER NOT NULL DEFAULT 0"
+    ]
+   },
+   {
+    "name": "deps",
+    "columns": [
+     "task_id INTEGER NOT NULL",
+     "dep_id INTEGER NOT NULL",
+     "PRIMARY KEY (task_id, dep_id)"
+    ]
+   }
+  ],
+  "endpoints": [
+   {
+    "method": "POST",
+    "path": "/api/tasks",
+    "request": "{title,estimate_hours,depends_on?}",
+    "response": "task",
+    "status": 201,
+    "errors": {
+     "400": "invalid",
+     "404": "unknown dependency"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/tasks",
+    "request": "status?",
+    "response": "[task]",
+    "status": 200,
+    "errors": {
+     "400": "invalid status"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/tasks/<id>",
+    "request": null,
+    "response": "task",
+    "status": 200,
+    "errors": {
+     "404": "unknown"
+    }
+   },
+   {
+    "method": "PUT",
+    "path": "/api/tasks/<id>/dependencies",
+    "request": "{depends_on}",
+    "response": "task",
+    "status": 200,
+    "errors": {
+     "400": "invalid",
+     "404": "unknown",
+     "409": "done or cycle (with cycle list)"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/tasks/<id>/complete",
+    "request": null,
+    "response": "task",
+    "status": 200,
+    "errors": {
+     "404": "unknown",
+     "409": "blocked or done"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/tasks/<id>/reopen",
+    "request": null,
+    "response": "task",
+    "status": 200,
+    "errors": {
+     "404": "unknown",
+     "409": "not done or dependent done"
+    }
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/tasks/<id>",
+    "request": null,
+    "response": "empty",
+    "status": 204,
+    "errors": {
+     "404": "unknown",
+     "409": "has dependents"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/plan",
+    "request": null,
+    "response": "{order,duration_hours,critical_path}",
+    "status": 200,
+    "errors": {}
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "id": "T1",
+   "owner": "db",
+   "description": "Create schema.sql for tasks and deps."
+  },
+  {
+   "id": "T2",
+   "owner": "backend",
+   "description": "Implement task CRUD, status computation, complete and reopen."
+  },
+  {
+   "id": "T3",
+   "owner": "backend",
+   "description": "Implement dependency replacement with cycle detection."
+  },
+  {
+   "id": "T4",
+   "owner": "backend",
+   "description": "Implement the plan with topological order and critical path."
+  },
+  {
+   "id": "T5",
+   "owner": "frontend",
+   "description": "Create static/index.html with task list, plan summary and forms."
+  }
+ ]
+}

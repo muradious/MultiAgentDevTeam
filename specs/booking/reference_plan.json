@@ -1,0 +1,93 @@
+{
+ "contract": {
+  "tables": [
+   {
+    "name": "rooms",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "name TEXT NOT NULL",
+     "capacity INTEGER NOT NULL"
+    ]
+   },
+   {
+    "name": "bookings",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "room_id INTEGER NOT NULL",
+     "guest TEXT NOT NULL",
+     "start_date TEXT NOT NULL",
+     "end_date TEXT NOT NULL",
+     "guests INTEGER NOT NULL",
+     "status TEXT NOT NULL DEFAULT 'active'"
+    ]
+   }
+  ],
+  "endpoints": [
+   {
+    "method": "POST",
+    "path": "/api/rooms",
+    "request": "{name, capacity}",
+    "response": "{id,name,capacity}",
+    "status": "201",
+    "errors": "400 invalid"
+   },
+   {
+    "method": "GET",
+    "path": "/api/rooms",
+    "request": "none",
+    "response": "[room]",
+    "status": "200",
+    "errors": ""
+   },
+   {
+    "method": "POST",
+    "path": "/api/bookings",
+    "request": "{room_id, guest, start, end, guests}",
+    "response": "{id,room_id,guest,start,end,guests,status}",
+    "status": "201",
+    "errors": "404 unknown room, 400 invalid, 409 overlap with an active booking"
+   },
+   {
+    "method": "GET",
+    "path": "/api/rooms/<id>/bookings",
+    "request": "none",
+    "response": "[booking] active, by start",
+    "status": "200",
+    "errors": "404"
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/bookings/<id>",
+    "request": "none",
+    "response": "booking (cancelled)",
+    "status": "200",
+    "errors": "404, 409 already cancelled"
+   },
+   {
+    "method": "GET",
+    "path": "/api/rooms/<id>/availability",
+    "request": "?start=&end=",
+    "response": "{available}",
+    "status": "200",
+    "errors": "400 bad dates, 404"
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "id": "T1",
+   "owner": "db",
+   "description": "rooms and bookings tables (bookings keep a status)"
+  },
+  {
+   "id": "T2",
+   "owner": "backend",
+   "description": "six endpoints; date validation; half-open overlap rule; cancelled bookings never block"
+  },
+  {
+   "id": "T3",
+   "owner": "frontend",
+   "description": "rooms with active bookings, add-room, book and cancel forms"
+  }
+ ]
+}

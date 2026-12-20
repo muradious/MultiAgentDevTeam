@@ -1,0 +1,16 @@
+{
+  "contract": {
+    "tables": [{"name": "todos", "columns": ["id INTEGER PRIMARY KEY AUTOINCREMENT", "title TEXT NOT NULL", "done INTEGER NOT NULL DEFAULT 0"]}],
+    "endpoints": [
+      {"method": "GET", "path": "/api/todos", "request": "none", "response": "[{id,title,done}]", "status": "200", "errors": ""},
+      {"method": "POST", "path": "/api/todos", "request": "{title}", "response": "{id,title,done}", "status": "201", "errors": "400 if title missing or blank"},
+      {"method": "PATCH", "path": "/api/todos/<id>", "request": "{done: bool}", "response": "{id,title,done}", "status": "200", "errors": "404 unknown id, 400 if done not a boolean"},
+      {"method": "DELETE", "path": "/api/todos/<id>", "request": "none", "response": "empty", "status": "204", "errors": "404 unknown id"}
+    ]
+  },
+  "tasks": [
+    {"id": "T1", "owner": "db", "description": "todos table"},
+    {"id": "T2", "owner": "backend", "description": "implement the four /api/todos endpoints with validation"},
+    {"id": "T3", "owner": "frontend", "description": "single page UI to add, toggle and delete todos"}
+  ]
+}

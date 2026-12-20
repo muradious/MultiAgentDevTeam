@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Ledger</title>
+<style>body{font-family:sans-serif;max-width:760px;margin:2rem auto}section{border-bottom:1px solid #ddd;padding:.5rem 0}</style></head>
+<body><h1>Ledger</h1>
+<fieldset><legend>Open account</legend>Name <input id="an"> Currency <select id="ac"><option>USD</option><option>EUR</option><option>JOD</option></select>
+Overdraft <input id="ao" type="number" value="0"> <button onclick="openAccount()">Open</button></fieldset>
+<fieldset><legend>Deposit</legend>Account id <input id="di" type="number"> Amount (cents) <input id="da" type="number"> <button onclick="deposit()">Deposit</button></fieldset>
+<fieldset><legend>Transfer</legend>From <input id="tf" type="number"> To <input id="tt" type="number"> Amount <input id="ta" type="number"> Key <input id="tk"> <button onclick="doTransfer()">Transfer</button></fieldset>
+<div id="msg"></div><div id="accounts"></div><pre id="summary"></pre>
+<script>
+const J = {'Content-Type': 'application/json'};
+async function load() {
+  const as = await (await fetch('/api/accounts')).json();
+  document.getElementById('accounts').innerHTML = as.map(a => `<section>#${a.id} ${a.name} (${a.currency}) balance ${a.balance_cents} cents, ${a.status}</section>`).join('');
+  document.getElementById('summary').textContent = JSON.stringify(await (await fetch('/api/summary')).json());
+}
+async function send(url, body) {
+  const r = await fetch(url, {method: 'POST', headers: J, body: JSON.stringify(body)});
+  document.getElementById('msg').textContent = r.ok ? 'OK' : 'Error: ' + (await r.json()).error;
+  load();
+}
+function openAccount() { send('/api/accounts', {name: an.value, currency: ac.value, overdraft_limit_cents: parseInt(ao.value)}); }
+function deposit() { send(`/api/accounts/${di.value}/deposit`, {amount_cents: parseInt(da.value)}); }
+function doTransfer() { send('/api/transfers', {from_id: parseInt(tf.value), to_id: parseInt(tt.value), amount_cents: parseInt(ta.value), key: tk.value}); }
+load();
+</script></body></html>

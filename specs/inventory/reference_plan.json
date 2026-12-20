@@ -1,0 +1,84 @@
+{
+ "contract": {
+  "tables": [
+   {
+    "name": "products",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "name TEXT NOT NULL",
+     "sku TEXT NOT NULL UNIQUE",
+     "quantity INTEGER NOT NULL"
+    ]
+   },
+   {
+    "name": "movements",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "product_id INTEGER NOT NULL",
+     "delta INTEGER NOT NULL",
+     "reason TEXT NOT NULL",
+     "quantity_after INTEGER NOT NULL"
+    ]
+   }
+  ],
+  "endpoints": [
+   {
+    "method": "POST",
+    "path": "/api/products",
+    "request": "{name, sku, quantity}",
+    "response": "{id,name,sku,quantity}",
+    "status": "201",
+    "errors": "400 invalid, 409 duplicate sku"
+   },
+   {
+    "method": "GET",
+    "path": "/api/products",
+    "request": "?max_quantity=N",
+    "response": "[product]",
+    "status": "200",
+    "errors": "400 bad max_quantity"
+   },
+   {
+    "method": "GET",
+    "path": "/api/products/<id>",
+    "request": "none",
+    "response": "product",
+    "status": "200",
+    "errors": "404"
+   },
+   {
+    "method": "POST",
+    "path": "/api/products/<id>/adjust",
+    "request": "{delta, reason}",
+    "response": "product",
+    "status": "200",
+    "errors": "400 invalid, 404 unknown, 409 would go negative"
+   },
+   {
+    "method": "GET",
+    "path": "/api/products/<id>/movements",
+    "request": "none",
+    "response": "[{delta,reason,quantity_after}]",
+    "status": "200",
+    "errors": "404"
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "id": "T1",
+   "owner": "db",
+   "description": "products (unique sku) and movements tables"
+  },
+  {
+   "id": "T2",
+   "owner": "backend",
+   "description": "five endpoints; quantity never negative; record each accepted adjustment"
+  },
+  {
+   "id": "T3",
+   "owner": "frontend",
+   "description": "product table with low-stock highlight, add-product and adjust forms"
+  }
+ ]
+}

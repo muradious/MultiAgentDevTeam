@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Library</title>
+<style>
+  body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; }
+  fieldset { margin-bottom: 1rem; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #ddd; padding: .3rem; text-align: left; }
+</style>
+</head>
+<body>
+<h1>Library</h1>
+<fieldset><legend>Add book</legend>
+  <input id="bt" placeholder="Title"> <input id="ba" placeholder="Author"> <input id="bc" type="number" min="1" value="1">
+  <button onclick="addBook()">Add</button></fieldset>
+<fieldset><legend>Add member</legend>
+  <input id="mn" placeholder="Name"> <button onclick="addMember()">Add</button> <span id="members"></span></fieldset>
+<fieldset><legend>Borrow / return</legend>
+  Book id <input id="lb" type="number"> Member id <input id="lm" type="number">
+  <button onclick="borrow()">Borrow</button>
+  Loan id <input id="lr" type="number"> <button onclick="giveBack()">Return</button>
+  <div id="msg"></div></fieldset>
+<table><thead><tr><th>ID</th><th>Title</th><th>Author</th><th>Copies</th><th>Available</th></tr></thead><tbody id="books"></tbody></table>
+<script>
+const J = {'Content-Type': 'application/json'};
+const post = (u, b) => fetch(u, {method: 'POST', headers: J, body: JSON.stringify(b || {})});
+const show = async (r) => { const b = await r.json(); document.getElementById('msg').textContent = r.ok ? 'OK: ' + JSON.stringify(b) : 'Error: ' + b.error; load(); };
+async function load() {
+  const books = await (await fetch('/api/books')).json();
+  document.getElementById('books').innerHTML = books.map(b =>
+    `<tr><td>${b.id}</td><td>${b.title}</td><td>${b.author}</td><td>${b.copies}</td><td>${b.available}</td></tr>`).join('');
+}
+async function addBook() { show(await post('/api/books', {title: bt.value, author: ba.value, copies: parseInt(bc.value)})); }
+async function addMember() { show(await post('/api/members', {name: mn.value})); }
+async function borrow() { show(await post('/api/loans', {book_id: parseInt(lb.value), member_id: parseInt(lm.value)})); }
+async function giveBack() { show(await post('/api/loans/' + lr.value + '/return')); }
+load();
+</script>
+</body>
+</html>

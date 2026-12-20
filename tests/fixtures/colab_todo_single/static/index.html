@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo List</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        .todo {
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+        }
+        .todo input {
+            margin-right: 10px;
+        }
+        .todo button {
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Todo List</h1>
+    <input id="new-todo" type="text" placeholder="Add a new todo">
+    <button onclick="addTodo()">Add</button>
+    <ul id="todo-list"></ul>
+
+    <script>
+        async function fetchTodos() {
+            const response = await fetch('/api/todos');
+            const todos = await response.json();
+            const todoList = document.getElementById('todo-list');
+            todoList.innerHTML = '';
+            todos.forEach(todo => {
+                const li = document.createElement('li');
+                li.className = 'todo';
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = todo.done;
+                checkbox.onchange = () => toggleTodo(todo.id, checkbox.checked);
+                li.appendChild(checkbox);
+                const span = document.createElement('span');
+                span.textContent = todo.title;
+                li.appendChild(span);
+                const deleteButton = document.createElement('button');
+                deleteButton.textContent = 'Delete';
+                deleteButton.onclick = () => deleteTodo(todo.id);
+                li.appendChild(deleteButton);
+                todoList.appendChild(li);
+            });
+        }
+
+        async function addTodo() {
+            const title = document.getElementById('new-todo').value.trim();
+            if (title) {
+                const response = await fetch('/api/todos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title })
+                });
+                if (response.ok) {
+                    fetchTodos();
+                } else {
+                    alert('Failed to add todo');
+                }
+            }
+        }
+
+        async function toggleTodo(id, done) {
+            const response = await fetch(`/api/todos/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ done })
+            });
+            if (!response.ok) {
+                alert('Failed to update todo');
+            }
+        }
+
+        async function deleteTodo(id) {
+            const response = await fetch(`/api/todos/${id}`, {
+                method: 'DELETE'
+            });
+            if (response.ok) {
+                fetchTodos();
+            } else {
+                alert('Failed to delete todo');
+            }
+        }
+
+        fetchTodos();
+    </script>
+</body>
+</html>

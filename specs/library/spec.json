@@ -1,0 +1,81 @@
+{
+  "id": "library",
+  "title": "Library lending system",
+  "difficulty": "medium",
+  "n_tests": 19,
+  "required_endpoints": [
+    "POST /api/books",
+    "GET /api/books",
+    "GET /api/books/<id>",
+    "POST /api/members",
+    "POST /api/loans",
+    "POST /api/loans/<id>/return"
+  ],
+  "description": "Build a small library lending web application.\n\nFeatures:\n- Librarians add books (with a number of copies) and members. Members borrow and return books. The UI shows the catalogue with how many copies are currently available.\n- Data is stored in a database with separate tables for books, members and loans.\n\nAPI (use exactly these paths):\n- POST /api/books with JSON {\"title\": str, \"author\": str, \"copies\": int} -> 201 and {\"id\", \"title\", \"author\", \"copies\", \"available\"}; available equals copies for a new book. title and author must be non-blank strings and copies an integer >= 1, otherwise 400 with {\"error\": ...}.\n- GET /api/books -> 200, list of books in the same shape, ordered by id.\n- GET /api/books/<id> -> 200 with the book, 404 if unknown.\n- POST /api/members with JSON {\"name\": str} -> 201 and {\"id\", \"name\"}; blank or missing name -> 400.\n- POST /api/loans with JSON {\"book_id\": int, \"member_id\": int} -> 201 and {\"id\", \"book_id\", \"member_id\", \"returned\": false}. Unknown book or member -> 404. If no copy of the book is available -> 409. A member may not hold two active loans of the same book -> 409.\n- POST /api/loans/<id>/return -> 200 and {\"id\", \"book_id\", \"member_id\", \"returned\": true}. Unknown loan -> 404. Already returned -> 409.\n- A book's \"available\" value always equals its copies minus its active (not yet returned) loans.\n\nThe UI (served at /) must show the catalogue with availability and let the user add books and members, borrow and return.",
+  "examples": [
+    {
+      "method": "POST",
+      "path": "/api/books",
+      "json": {
+        "title": "Dune",
+        "author": "Herbert",
+        "copies": 2
+      },
+      "expect_status": 201,
+      "expect_json": {
+        "copies": 2,
+        "available": 2
+      },
+      "save": {
+        "book": "id"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/members",
+      "json": {
+        "name": "Ann"
+      },
+      "expect_status": 201,
+      "save": {
+        "member": "id"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/loans",
+      "json": {
+        "book_id": "{book}",
+        "member_id": "{member}"
+      },
+      "expect_status": 201,
+      "expect_json": {
+        "returned": false
+      },
+      "save": {
+        "loan": "id"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/books/{book}",
+      "expect_status": 200,
+      "expect_json": {
+        "available": 1
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/loans/{loan}/return",
+      "expect_status": 200,
+      "expect_json": {
+        "returned": true
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/books",
+      "expect_status": 200
+    }
+  ]
+}

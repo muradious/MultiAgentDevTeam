@@ -1,0 +1,187 @@
+{
+ "contract": {
+  "tables": [
+   {
+    "name": "accounts",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "name TEXT NOT NULL",
+     "currency TEXT NOT NULL",
+     "overdraft_limit_cents INTEGER NOT NULL DEFAULT 0",
+     "balance_cents INTEGER NOT NULL DEFAULT 0",
+     "status TEXT NOT NULL DEFAULT 'open'"
+    ]
+   },
+   {
+    "name": "transfers",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "kind TEXT NOT NULL",
+     "from_id INTEGER NOT NULL",
+     "to_id INTEGER NOT NULL",
+     "amount_cents INTEGER NOT NULL",
+     "fee_cents INTEGER NOT NULL DEFAULT 0",
+     "idem_key TEXT",
+     "status TEXT NOT NULL DEFAULT 'completed'",
+     "reverses INTEGER",
+     "reversed_by INTEGER"
+    ]
+   },
+   {
+    "name": "entries",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "account_id INTEGER NOT NULL",
+     "type TEXT NOT NULL",
+     "amount_cents INTEGER NOT NULL",
+     "balance_after_cents INTEGER NOT NULL",
+     "transfer_id INTEGER"
+    ]
+   }
+  ],
+  "endpoints": [
+   {
+    "method": "POST",
+    "path": "/api/accounts",
+    "request": "{name,currency,overdraft_limit_cents?}",
+    "response": "account",
+    "status": 201,
+    "errors": {
+     "400": "invalid"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/accounts",
+    "request": null,
+    "response": "[account]",
+    "status": 200,
+    "errors": {}
+   },
+   {
+    "method": "GET",
+    "path": "/api/accounts/<id>",
+    "request": null,
+    "response": "account",
+    "status": 200,
+    "errors": {
+     "404": "unknown"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/accounts/<id>/deposit",
+    "request": "{amount_cents}",
+    "response": "account",
+    "status": 200,
+    "errors": {
+     "400": "amount",
+     "404": "unknown",
+     "409": "closed"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/accounts/<id>/withdraw",
+    "request": "{amount_cents}",
+    "response": "account",
+    "status": 200,
+    "errors": {
+     "400": "amount",
+     "404": "unknown",
+     "409": "closed/insufficient"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/accounts/<id>/close",
+    "request": null,
+    "response": "account",
+    "status": 200,
+    "errors": {
+     "404": "unknown",
+     "409": "closed/balance"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/transfers",
+    "request": "{from_id,to_id,amount_cents,key}",
+    "response": "transfer",
+    "status": 201,
+    "errors": {
+     "400": "shape/currency",
+     "404": "account",
+     "409": "key reuse/closed/funds"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/transfers/<id>",
+    "request": null,
+    "response": "transfer",
+    "status": 200,
+    "errors": {
+     "404": "unknown"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/transfers/<id>/reverse",
+    "request": null,
+    "response": "transfer",
+    "status": 200,
+    "errors": {
+     "404": "unknown",
+     "409": "cannot reverse"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/accounts/<id>/statement",
+    "request": "limit,before_id",
+    "response": "{entries,next_before_id}",
+    "status": 200,
+    "errors": {
+     "400": "invalid",
+     "404": "unknown"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/summary",
+    "request": null,
+    "response": "{balances_cents,fees_collected_cents}",
+    "status": 200,
+    "errors": {}
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "id": "T1",
+   "owner": "db",
+   "description": "Create schema.sql for accounts, transfers and entries."
+  },
+  {
+   "id": "T2",
+   "owner": "backend",
+   "description": "Implement account, deposit, withdraw and close endpoints."
+  },
+  {
+   "id": "T3",
+   "owner": "backend",
+   "description": "Implement transfers with fee, idempotency keys and reversals."
+  },
+  {
+   "id": "T4",
+   "owner": "backend",
+   "description": "Implement statement paging and the summary."
+  },
+  {
+   "id": "T5",
+   "owner": "frontend",
+   "description": "Create static/index.html with account list and forms."
+  }
+ ]
+}

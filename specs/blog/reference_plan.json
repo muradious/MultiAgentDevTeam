@@ -1,0 +1,90 @@
+{
+ "contract": {
+  "tables": [
+   {
+    "name": "posts",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "title TEXT NOT NULL",
+     "body TEXT NOT NULL"
+    ]
+   },
+   {
+    "name": "comments",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "post_id INTEGER NOT NULL",
+     "author TEXT NOT NULL",
+     "text TEXT NOT NULL"
+    ]
+   }
+  ],
+  "endpoints": [
+   {
+    "method": "POST",
+    "path": "/api/posts",
+    "request": "{title, body}",
+    "response": "{id,title,body,comment_count}",
+    "status": "201",
+    "errors": "400 blank title/body"
+   },
+   {
+    "method": "GET",
+    "path": "/api/posts",
+    "request": "none",
+    "response": "[post] newest first",
+    "status": "200",
+    "errors": ""
+   },
+   {
+    "method": "GET",
+    "path": "/api/posts/<id>",
+    "request": "none",
+    "response": "post + comments oldest first",
+    "status": "200",
+    "errors": "404"
+   },
+   {
+    "method": "POST",
+    "path": "/api/posts/<id>/comments",
+    "request": "{author, text}",
+    "response": "{id,post_id,author,text}",
+    "status": "201",
+    "errors": "404 unknown post, 400 blank or text > 500 chars"
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/comments/<id>",
+    "request": "none",
+    "response": "empty",
+    "status": "204",
+    "errors": "404"
+   },
+   {
+    "method": "DELETE",
+    "path": "/api/posts/<id>",
+    "request": "none",
+    "response": "empty",
+    "status": "204",
+    "errors": "404; also deletes its comments"
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "id": "T1",
+   "owner": "db",
+   "description": "posts and comments tables"
+  },
+  {
+   "id": "T2",
+   "owner": "backend",
+   "description": "implement all six endpoints; comment_count; delete post removes its comments"
+  },
+  {
+   "id": "T3",
+   "owner": "frontend",
+   "description": "post list with counts, comments per post, forms to add and delete"
+  }
+ ]
+}

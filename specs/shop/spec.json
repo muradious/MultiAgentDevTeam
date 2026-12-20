@@ -1,0 +1,121 @@
+{
+ "id": "shop",
+ "title": "Shop with pricing, discounts, tax and order lifecycle",
+ "difficulty": "very hard",
+ "n_tests": 49,
+ "required_endpoints": [
+  "POST /api/products",
+  "GET /api/products",
+  "GET /api/products/<sku>",
+  "POST /api/codes",
+  "GET /api/codes/<code>",
+  "POST /api/orders",
+  "GET /api/orders",
+  "GET /api/orders/<id>",
+  "POST /api/orders/<id>/pay",
+  "POST /api/orders/<id>/ship",
+  "POST /api/orders/<id>/cancel",
+  "POST /api/orders/<id>/return"
+ ],
+ "description": "Build a small web shop backend with a simple storefront page.\n\nFeatures:\n- Staff add products and discount codes. Customers place orders for several products at once; the shop applies a discount code, tax by country and shipping, and keeps stock and code usage consistent. Orders move through a lifecycle and shipped items can be returned. The page lists products, codes and recent orders, and lets the user add a product and place an order.\n- Data is stored in a database. All money is an integer number of cents. Dates are ISO calendar dates \"YYYY-MM-DD\".\n\nProducts:\n- POST /api/products with JSON {\"sku\": str, \"name\": str, \"price_cents\": int, \"stock\": int, \"taxable\": bool (optional, default true)} -> 201 and {\"id\",\"sku\",\"name\",\"price_cents\",\"stock\",\"taxable\"}. The sku is trimmed and upper-cased, and must then match [A-Z0-9-]{1,20}. name must be a non-blank string. price_cents and stock must be integers >= 0 (a boolean is not an integer). taxable, when given, must be a boolean. Anything else -> 400 with {\"error\": ...}. A sku that already exists (after normalising) -> 409.\n- GET /api/products -> 200, all products ordered by id.\n- GET /api/products/<sku> -> 200 and the product; the sku is matched after trimming and upper-casing; unknown -> 404.\n\nDiscount codes:\n- POST /api/codes with JSON {\"code\": str, \"kind\": \"percent\" or \"fixed\", \"value\": int, \"min_subtotal_cents\": int (optional, default 0), \"max_uses\": int or null (optional, default null), \"expires_on\": \"YYYY-MM-DD\" or null (optional, default null)} -> 201 and {\"code\",\"kind\",\"value\",\"min_subtotal_cents\",\"max_uses\",\"expires_on\",\"uses\": 0}. The code is trimmed and upper-cased and must then match [A-Z0-9]{3,20}. For \"percent\" the value is 1 to 100, for \"fixed\" it is >= 1. min_subtotal_cents >= 0. max_uses, when not null, is an integer >= 1. expires_on, when not null, is a valid date. Anything else -> 400. A code that already exists -> 409.\n- GET /api/codes/<code> -> 200 and the code (matched after trimming and upper-casing), 404 if unknown.\n\nOrders:\n- POST /api/orders with JSON {\"items\": [{\"sku\": str, \"qty\": int}, ...], \"country\": \"JO\" or \"DE\" or \"US\", \"date\": \"YYYY-MM-DD\", \"code\": str or null (optional)} -> 201 and the order (shape below).\n- Checks run in this order and the first failure wins: (1) request shape -> 400: items is a non-empty list of objects with a string sku and an integer qty >= 1; country is one of the three; date is a valid date; code, when present, is a string or null. (2) any sku that is not a product -> 404. (3) a code that does not exist -> 404. (4) not enough stock -> 409. (5) the code has expired (the order date is after expires_on) -> 409. (6) the code has been used max_uses times already -> 409. (7) the items' subtotal is below the code's min_subtotal_cents -> 409. A failed order changes nothing.\n- Lines with the same sku (after trimming and upper-casing) are merged into one line with the quantities added, in order of first appearance. Stock is checked against the merged quantity.\n- Pricing, in this exact order: line_total = unit price x qty; subtotal = sum of line totals. discount: \"percent\" -> subtotal x value // 100 (rounded down); \"fixed\" -> min(value, subtotal); no code -> 0. taxable_subtotal = sum of the line totals of taxable products. The discount is shared between taxable and non-taxable goods in proportion: taxable_after_discount = taxable_subtotal - (discount x taxable_subtotal // subtotal) (when subtotal is 0 this is 0). tax = (taxable_after_discount x rate + 50) // 100 where rate is 16 for JO, 19 for DE and 0 for US (rounded half up). shipping = 0 when subtotal - discount >= 5000, otherwise 500; shipping is not taxed. total = subtotal - discount + tax + shipping.\n- A successful order reduces each product's stock by the quantity, increases the code's uses by 1 and starts with status \"pending\".\n- Order shape: {\"id\", \"status\", \"country\", \"date\", \"code\" (normalised code or null), \"items\": [{\"sku\",\"name\",\"qty\",\"unit_price_cents\",\"line_total_cents\",\"returned_qty\"}], \"subtotal_cents\", \"discount_cents\", \"tax_cents\", \"shipping_cents\", \"total_cents\", \"refunded_cents\"}. returned_qty and refunded_cents start at 0. Item names and unit prices are those at the time of the order.\n- GET /api/orders/<id> -> 200 and the order; unknown -> 404.\n- GET /api/orders?status=...&page=...&per_page=... -> 200 and {\"items\": [orders, newest id first], \"total\": number of matching orders, \"page\", \"per_page\"}. status is optional and must be one of pending, paid, shipped, cancelled, returned; page is an integer >= 1 (default 1); per_page is an integer from 1 to 50 (default 10). Invalid values -> 400.\n- POST /api/orders/<id>/pay: pending -> paid. POST /api/orders/<id>/ship: paid -> shipped. Each returns 200 and the order; any other current status -> 409; unknown order -> 404.\n- POST /api/orders/<id>/cancel: allowed for pending and paid orders; any other status -> 409. The order becomes \"cancelled\", every item's quantity goes back into stock, and the code's uses go down by 1 (never below 0). A paid order is refunded in full (refunded_cents = total_cents); a pending order has refunded_cents 0. Returns 200 and the order.\n- POST /api/orders/<id>/return with JSON {\"sku\": str, \"qty\": int}: only for shipped orders (any other status -> 409). The sku is matched like the other skus; a sku that is not in the order -> 404; qty must be an integer >= 1 (otherwise 400); qty larger than the quantity still returnable (qty - returned_qty) -> 409. The check order is 404 (order), 409 (status), 400 (qty), 404 (sku), 409 (quantity). On success the quantity goes back into stock, the line's returned_qty goes up, refunded_cents goes up by unit_price_cents x qty, and when every line is fully returned the status becomes \"returned\". Returns 200 and the order.\n\nThe storefront page (served at /) lists products, codes and recent orders and has forms to add a product and to place an order.",
+ "examples": [
+  {
+   "method": "POST",
+   "path": "/api/products",
+   "json": {
+    "sku": "pen",
+    "name": "Pen",
+    "price_cents": 1000,
+    "stock": 10
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "sku": "PEN",
+    "stock": 10,
+    "taxable": true
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/codes",
+   "json": {
+    "code": "save10",
+    "kind": "percent",
+    "value": 10
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "code": "SAVE10",
+    "uses": 0
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/orders",
+   "json": {
+    "items": [
+     {
+      "sku": "PEN",
+      "qty": 2
+     }
+    ],
+    "country": "JO",
+    "date": "2027-03-01",
+    "code": "SAVE10"
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "status": "pending",
+    "subtotal_cents": 2000,
+    "discount_cents": 200,
+    "tax_cents": 288,
+    "shipping_cents": 500,
+    "total_cents": 2588
+   },
+   "save": {
+    "order": "id"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/orders/{order}/pay",
+   "expect_status": 200,
+   "expect_json": {
+    "status": "paid"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/orders/{order}/ship",
+   "expect_status": 200,
+   "expect_json": {
+    "status": "shipped"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/orders/{order}/return",
+   "json": {
+    "sku": "PEN",
+    "qty": 1
+   },
+   "expect_status": 200,
+   "expect_json": {
+    "refunded_cents": 1000
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/products/PEN",
+   "expect_status": 200,
+   "expect_json": {
+    "stock": 9
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/orders",
+   "expect_status": 200
+  }
+ ]
+}

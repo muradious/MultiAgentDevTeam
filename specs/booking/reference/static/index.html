@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room booking</title>
+<style>
+  body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; }
+  section { border-bottom: 1px solid #ddd; padding: .5rem 0; }
+</style>
+</head>
+<body>
+<h1>Room booking</h1>
+<fieldset><legend>Add room</legend>
+  <input id="rn" placeholder="Name"> <input id="rc" type="number" min="1" value="2"> <button onclick="addRoom()">Add</button></fieldset>
+<fieldset><legend>Book</legend>
+  Room id <input id="br" type="number"> Guest <input id="bg"> From <input id="bs" placeholder="YYYY-MM-DD"> To <input id="be" placeholder="YYYY-MM-DD">
+  Guests <input id="bn" type="number" min="1" value="1"> <button onclick="addBooking()">Book</button></fieldset>
+<div id="msg"></div>
+<div id="rooms"></div>
+<script>
+const J = {'Content-Type': 'application/json'};
+async function load() {
+  const rooms = await (await fetch('/api/rooms')).json();
+  const out = [];
+  for (const r of rooms) {
+    const bookings = await (await fetch(`/api/rooms/${r.id}/bookings`)).json();
+    out.push(`<section><h3>#${r.id} ${r.name} (capacity ${r.capacity})</h3>` +
+      bookings.map(b => `<div>${b.guest}: ${b.start} to ${b.end} <button onclick="cancel(${b.id})">Cancel</button></div>`).join('') + '</section>');
+  }
+  document.getElementById('rooms').innerHTML = out.join('');
+}
+async function send(url, method, body) {
+  const r = await fetch(url, {method, headers: J, body: body ? JSON.stringify(body) : undefined});
+  document.getElementById('msg').textContent = r.ok ? 'OK' : 'Error: ' + (await r.json()).error;
+  load();
+}
+function addRoom() { send('/api/rooms', 'POST', {name: rn.value, capacity: parseInt(rc.value)}); }
+function addBooking() { send('/api/bookings', 'POST', {room_id: parseInt(br.value), guest: bg.value, start: bs.value, end: be.value, guests: parseInt(bn.value)}); }
+function cancel(id) { send(`/api/bookings/${id}`, 'DELETE'); }
+load();
+</script>
+</body>
+</html>

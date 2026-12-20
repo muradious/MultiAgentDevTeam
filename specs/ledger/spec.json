@@ -1,0 +1,106 @@
+{
+ "id": "ledger",
+ "title": "Banking ledger with idempotent transfers, fees and reversals",
+ "difficulty": "very hard",
+ "n_tests": 42,
+ "required_endpoints": [
+  "POST /api/accounts",
+  "GET /api/accounts",
+  "GET /api/accounts/<id>",
+  "POST /api/accounts/<id>/deposit",
+  "POST /api/accounts/<id>/withdraw",
+  "POST /api/accounts/<id>/close",
+  "POST /api/transfers",
+  "GET /api/transfers/<id>",
+  "POST /api/transfers/<id>/reverse",
+  "GET /api/accounts/<id>/statement",
+  "GET /api/summary"
+ ],
+ "description": "Build a small banking ledger service with a simple page.\n\nFeatures:\n- Staff open accounts in one of three currencies; money is deposited, withdrawn and transferred between accounts of the same currency; transfers can be reversed; every change of a balance is recorded as a ledger entry that shows the balance afterwards; accounts can be closed. The page lists accounts with their balances, and has forms to open an account, deposit, and transfer.\n- Data is stored in a database. All money is an integer number of cents. Balances are always the sum of the account's ledger entries.\n\nAccounts:\n- POST /api/accounts with JSON {\"name\": str, \"currency\": \"USD\" or \"EUR\" or \"JOD\", \"overdraft_limit_cents\": int (optional, default 0)} -> 201 and {\"id\",\"name\",\"currency\",\"balance_cents\": 0,\"overdraft_limit_cents\",\"status\": \"open\"}. name must be a non-blank string, overdraft_limit_cents an integer >= 0 (a boolean is not an integer); otherwise 400 with {\"error\": ...}.\n- GET /api/accounts -> 200, all accounts ordered by id. GET /api/accounts/<id> -> 200 and the account; unknown -> 404.\n- POST /api/accounts/<id>/deposit with {\"amount_cents\": int >= 1} -> 200 and the account. POST /api/accounts/<id>/withdraw with the same body -> 200 and the account; a withdrawal may take the balance down to -overdraft_limit_cents but not below it, otherwise 409. Both: unknown account 404 (checked first), invalid amount 400, closed account 409.\n- POST /api/accounts/<id>/close -> 200 and the account with status \"closed\". Unknown -> 404; already closed -> 409; a balance that is not exactly 0 -> 409. A closed account accepts no deposits, withdrawals or transfers.\n\nTransfers:\n- POST /api/transfers with JSON {\"from_id\": int, \"to_id\": int, \"amount_cents\": int, \"key\": str} -> 201 and {\"id\",\"kind\": \"transfer\",\"from_id\",\"to_id\",\"amount_cents\",\"fee_cents\",\"key\",\"status\": \"completed\",\"reverses\": null,\"reversed_by\": null}.\n- Checks run in this order and the first failure wins: (1) shape -> 400: from_id, to_id and amount_cents are integers (not booleans), amount_cents >= 1, key is a string of 1 to 64 characters that is not blank, from_id differs from to_id. (2) idempotency: if an earlier transfer used the same key, then when from_id, to_id and amount_cents are all equal to that transfer's the call changes nothing and returns 200 and that transfer in its current state; otherwise -> 409. (3) an unknown account -> 404 (the sending account is checked first). (4) the two accounts have different currencies -> 400. (5) either account is closed -> 409. (6) not enough funds -> 409.\n- The sender pays a fee of amount_cents // 200 (0.5%, rounded down; it can be 0) on top of the amount. Funds are enough when balance - amount - fee >= -overdraft_limit_cents of the sender. The receiver is credited exactly amount_cents. Fees are kept by the bank (see the summary).\n- GET /api/transfers/<id> -> 200 and the transfer, 404 if unknown.\n- POST /api/transfers/<id>/reverse -> 200 and the original transfer, now with \"status\": \"reversed\" and \"reversed_by\" set to the id of a new transfer of kind \"reversal\". Unknown transfer -> 404. A transfer that is already reversed, or that is itself a reversal -> 409. Either account closed -> 409. The receiver of the original must be able to give the amount back: receiver balance - amount >= -its overdraft_limit_cents, otherwise 409. The reversal moves amount_cents from the original receiver back to the original sender and refunds the original fee to the sender in full. The reversal is a transfer record of its own with the next id: {\"kind\": \"reversal\", \"from_id\": original to_id, \"to_id\": original from_id, \"amount_cents\": same amount, \"fee_cents\": 0, \"key\": null, \"status\": \"completed\", \"reverses\": the original id, \"reversed_by\": null}.\n\nLedger and summary:\n- Each balance change adds a ledger entry {\"id\",\"type\",\"amount_cents\",\"balance_after_cents\",\"transfer_id\"} to the account, where amount_cents is negative for money leaving the account and transfer_id is null for deposits and withdrawals. Types: \"deposit\", \"withdrawal\", \"transfer_out\", \"fee\" (only when the fee is above 0), \"transfer_in\", \"reversal_out\", \"reversal_in\", \"fee_refund\" (only when the original fee was above 0). Entry ids increase over time across all accounts. Within a transfer the entries are created in this order: the sender's transfer_out, the sender's fee, the receiver's transfer_in. Within a reversal: the original receiver's reversal_out, the original sender's reversal_in, then the original sender's fee_refund.\n- GET /api/accounts/<id>/statement?limit=...&before_id=... -> 200 and {\"entries\": [...], \"next_before_id\": int or null}. Entries are the account's, newest first (highest id first). limit is an integer from 1 to 100 (default 20); before_id (optional) is an integer and only entries with a lower id are returned. next_before_id is the id of the last returned entry when older entries remain, otherwise null. Invalid parameters -> 400; unknown account -> 404.\n- GET /api/summary -> 200 and {\"balances_cents\": {\"USD\": n, \"EUR\": n, \"JOD\": n}, \"fees_collected_cents\": {\"USD\": n, \"EUR\": n, \"JOD\": n}}: the sum of all balances (open and closed accounts) and the fees kept (fees charged minus fees refunded) for each currency; 0 when there is nothing.\n\nThe page (served at /) lists accounts with their balances and has forms to open an account, deposit and transfer.",
+ "examples": [
+  {
+   "method": "POST",
+   "path": "/api/accounts",
+   "json": {
+    "name": "Ann",
+    "currency": "USD"
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "balance_cents": 0,
+    "status": "open"
+   },
+   "save": {
+    "a": "id"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts",
+   "json": {
+    "name": "Bob",
+    "currency": "USD"
+   },
+   "expect_status": 201,
+   "save": {
+    "b": "id"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/{a}/deposit",
+   "json": {
+    "amount_cents": 10000
+   },
+   "expect_status": 200,
+   "expect_json": {
+    "balance_cents": 10000
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/transfers",
+   "json": {
+    "from_id": "{a}",
+    "to_id": "{b}",
+    "amount_cents": 2000,
+    "key": "t-1"
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "fee_cents": 10,
+    "status": "completed"
+   },
+   "save": {
+    "t": "id"
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/{a}",
+   "expect_status": 200,
+   "expect_json": {
+    "balance_cents": 7990
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/accounts/{a}/statement",
+   "expect_status": 200
+  },
+  {
+   "method": "POST",
+   "path": "/api/transfers/{t}/reverse",
+   "expect_status": 200,
+   "expect_json": {
+    "status": "reversed"
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/summary",
+   "expect_status": 200,
+   "expect_json": {}
+  }
+ ]
+}

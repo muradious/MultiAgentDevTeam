@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inventory</title>
+<style>
+  body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; }
+  td, th { border-bottom: 1px solid #ddd; padding: .3rem; text-align: left; }
+  .low { color: #b00020; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Inventory</h1>
+<fieldset><legend>Add product</legend>
+  <input id="pn" placeholder="Name"> <input id="ps" placeholder="SKU"> <input id="pq" type="number" min="0" value="0">
+  <button onclick="addProduct()">Add</button></fieldset>
+<fieldset><legend>Adjust stock</legend>
+  Product id <input id="ai" type="number"> Change <input id="ad" type="number"> Reason <input id="ar">
+  <button onclick="adjust()">Apply</button></fieldset>
+<div id="msg"></div>
+<table><thead><tr><th>ID</th><th>Name</th><th>SKU</th><th>Quantity</th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+const J = {'Content-Type': 'application/json'};
+async function load() {
+  const items = await (await fetch('/api/products')).json();
+  document.getElementById('rows').innerHTML = items.map(p =>
+    `<tr><td>${p.id}</td><td>${p.name}</td><td>${p.sku}</td><td class="${p.quantity <= 3 ? 'low' : ''}">${p.quantity}</td></tr>`).join('');
+}
+async function send(url, body) {
+  const r = await fetch(url, {method: 'POST', headers: J, body: JSON.stringify(body)});
+  document.getElementById('msg').textContent = r.ok ? 'OK' : 'Error: ' + (await r.json()).error;
+  load();
+}
+function addProduct() { send('/api/products', {name: pn.value, sku: ps.value, quantity: parseInt(pq.value)}); }
+function adjust() { send('/api/products/' + ai.value + '/adjust', {delta: parseInt(ad.value), reason: ar.value}); }
+load();
+</script>
+</body>
+</html>

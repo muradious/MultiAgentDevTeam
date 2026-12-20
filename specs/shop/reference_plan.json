@@ -1,0 +1,214 @@
+{
+ "contract": {
+  "tables": [
+   {
+    "name": "products",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "sku TEXT NOT NULL UNIQUE",
+     "name TEXT NOT NULL",
+     "price_cents INTEGER NOT NULL",
+     "stock INTEGER NOT NULL",
+     "taxable INTEGER NOT NULL DEFAULT 1"
+    ]
+   },
+   {
+    "name": "codes",
+    "columns": [
+     "code TEXT PRIMARY KEY",
+     "kind TEXT NOT NULL",
+     "value INTEGER NOT NULL",
+     "min_subtotal_cents INTEGER NOT NULL DEFAULT 0",
+     "max_uses INTEGER",
+     "expires_on TEXT",
+     "uses INTEGER NOT NULL DEFAULT 0"
+    ]
+   },
+   {
+    "name": "orders",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "status TEXT NOT NULL",
+     "country TEXT NOT NULL",
+     "order_date TEXT NOT NULL",
+     "code TEXT",
+     "subtotal_cents INTEGER NOT NULL",
+     "discount_cents INTEGER NOT NULL",
+     "tax_cents INTEGER NOT NULL",
+     "shipping_cents INTEGER NOT NULL",
+     "total_cents INTEGER NOT NULL",
+     "refunded_cents INTEGER NOT NULL DEFAULT 0"
+    ]
+   },
+   {
+    "name": "order_items",
+    "columns": [
+     "id INTEGER PRIMARY KEY AUTOINCREMENT",
+     "order_id INTEGER NOT NULL",
+     "sku TEXT NOT NULL",
+     "name TEXT NOT NULL",
+     "qty INTEGER NOT NULL",
+     "unit_price_cents INTEGER NOT NULL",
+     "line_total_cents INTEGER NOT NULL",
+     "returned_qty INTEGER NOT NULL DEFAULT 0"
+    ]
+   }
+  ],
+  "endpoints": [
+   {
+    "method": "POST",
+    "path": "/api/products",
+    "request": "{sku,name,price_cents,stock,taxable?}",
+    "response": "product",
+    "status": 201,
+    "errors": {
+     "400": "invalid",
+     "409": "sku exists"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/products",
+    "request": null,
+    "response": "[product]",
+    "status": 200,
+    "errors": {}
+   },
+   {
+    "method": "GET",
+    "path": "/api/products/<sku>",
+    "request": null,
+    "response": "product",
+    "status": 200,
+    "errors": {
+     "404": "unknown"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/codes",
+    "request": "{code,kind,value,min_subtotal_cents?,max_uses?,expires_on?}",
+    "response": "code",
+    "status": 201,
+    "errors": {
+     "400": "invalid",
+     "409": "exists"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/codes/<code>",
+    "request": null,
+    "response": "code",
+    "status": 200,
+    "errors": {
+     "404": "unknown"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/orders",
+    "request": "{items,country,date,code?}",
+    "response": "order",
+    "status": 201,
+    "errors": {
+     "400": "shape",
+     "404": "sku/code",
+     "409": "stock/code rules"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/orders",
+    "request": "status,page,per_page",
+    "response": "{items,total,page,per_page}",
+    "status": 200,
+    "errors": {
+     "400": "invalid"
+    }
+   },
+   {
+    "method": "GET",
+    "path": "/api/orders/<id>",
+    "request": null,
+    "response": "order",
+    "status": 200,
+    "errors": {
+     "404": "unknown"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/orders/<id>/pay",
+    "request": null,
+    "response": "order",
+    "status": 200,
+    "errors": {
+     "404": "unknown",
+     "409": "status"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/orders/<id>/ship",
+    "request": null,
+    "response": "order",
+    "status": 200,
+    "errors": {
+     "404": "unknown",
+     "409": "status"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/orders/<id>/cancel",
+    "request": null,
+    "response": "order",
+    "status": 200,
+    "errors": {
+     "404": "unknown",
+     "409": "status"
+    }
+   },
+   {
+    "method": "POST",
+    "path": "/api/orders/<id>/return",
+    "request": "{sku,qty}",
+    "response": "order",
+    "status": 200,
+    "errors": {
+     "400": "qty",
+     "404": "unknown",
+     "409": "status/qty"
+    }
+   }
+  ]
+ },
+ "tasks": [
+  {
+   "id": "T1",
+   "owner": "db",
+   "description": "Create schema.sql for products, codes, orders and order_items."
+  },
+  {
+   "id": "T2",
+   "owner": "backend",
+   "description": "Implement product and code endpoints."
+  },
+  {
+   "id": "T3",
+   "owner": "backend",
+   "description": "Implement order creation with pricing, discounts, tax and atomic stock updates."
+  },
+  {
+   "id": "T4",
+   "owner": "backend",
+   "description": "Implement order lifecycle, cancel and return endpoints, and order listing."
+  },
+  {
+   "id": "T5",
+   "owner": "frontend",
+   "description": "Create static/index.html to list products and orders and add products and orders."
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+{
+  "id": "todo",
+  "title": "Todo list app",
+  "difficulty": "easy",
+  "n_tests": 13,
+  "required_endpoints": [
+    "GET /api/todos",
+    "POST /api/todos",
+    "PATCH /api/todos/<id>",
+    "DELETE /api/todos/<id>"
+  ],
+  "description": "Build a todo-list web application.\n\nFeatures:\n- A user can add a todo with a title, see all todos, mark a todo as done or not done, and delete a todo.\n- Todos are stored in a database and survive restarts.\n\nAPI (use exactly these paths):\n- GET /api/todos -> 200, JSON list of todos, each {\"id\": int, \"title\": str, \"done\": bool}, ordered by id ascending.\n- POST /api/todos with JSON {\"title\": str} -> 201 and the created todo (done is false). If title is missing, not a string, or empty/blank after trimming -> 400 with {\"error\": ...}. Titles are stored trimmed.\n- PATCH /api/todos/<id> with JSON {\"done\": bool} -> 200 and the updated todo. Unknown id -> 404. If done is missing or not a boolean -> 400.\n- DELETE /api/todos/<id> -> 204 with empty body. Unknown id -> 404.\n\nThe UI (served at /) must let the user add, toggle and delete todos using these endpoints.",
+  "examples": [
+    {
+      "method": "POST",
+      "path": "/api/todos",
+      "json": {
+        "title": "Buy milk"
+      },
+      "expect_status": 201,
+      "expect_json": {
+        "title": "Buy milk",
+        "done": false
+      },
+      "save": {
+        "todo": "id"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/todos",
+      "expect_status": 200
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/todos/{todo}",
+      "json": {
+        "done": true
+      },
+      "expect_status": 200,
+      "expect_json": {
+        "done": true
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/todos/{todo}",
+      "expect_status": 204
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+ "id": "scheduler",
+ "title": "Task scheduler with dependency graph and critical path",
+ "difficulty": "very hard",
+ "n_tests": 36,
+ "required_endpoints": [
+  "POST /api/tasks",
+  "GET /api/tasks",
+  "GET /api/tasks/<id>",
+  "PUT /api/tasks/<id>/dependencies",
+  "POST /api/tasks/<id>/complete",
+  "POST /api/tasks/<id>/reopen",
+  "DELETE /api/tasks/<id>",
+  "GET /api/plan"
+ ],
+ "description": "Build a project task scheduler with dependencies and a simple page.\n\nFeatures:\n- Tasks have an estimate in hours and may depend on other tasks. A task is blocked until everything it depends on is done. The service refuses circular dependencies and computes a plan: the order to do the open tasks in, when each can start and finish if work is done as early as possible, how long the whole project takes and which chain of tasks decides that. The page lists tasks with their status and has forms to add a task and to complete one.\n- Data is stored in a database.\n\nTask shape: {\"id\", \"title\", \"estimate_hours\", \"depends_on\": [ids, ascending], \"dependents\": [ids of tasks that depend on this one, ascending], \"status\"}. status is \"done\" for a completed task, otherwise \"blocked\" when at least one of its dependencies is not done, otherwise \"ready\". Status is always computed from the current state.\n\nEndpoints:\n- POST /api/tasks with {\"title\": str, \"estimate_hours\": int, \"depends_on\": [int, ...] (optional, default [])} -> 201 and the task. title must be a non-blank string (it is trimmed); estimate_hours an integer from 1 to 1000 (a boolean is not an integer); depends_on a list of integers (not booleans). Violations -> 400 with {\"error\": ...}. After that, any id in depends_on that is not a task -> 404. Repeated ids in depends_on count once.\n- GET /api/tasks?status=... -> 200, a list of tasks ordered by id; status is optional and must be ready, blocked or done (otherwise 400). GET /api/tasks/<id> -> 200 and the task, 404 if unknown.\n- PUT /api/tasks/<id>/dependencies with {\"depends_on\": [int, ...]} replaces the task's dependencies -> 200 and the task. Checks in order: unknown task 404; body shape (depends_on must be a list of integers, not booleans) 400; unknown dependency id 404; the task is done 409; the new dependencies would make a cycle (including a task depending on itself) 409. The cycle response is {\"error\": ..., \"cycle\": [ids]}: the list starts and ends with this task's id and each id depends on the next one in the list (a self-dependency gives [id, id]). When several cycles exist, search from the new dependencies in ascending id order, and from each task follow its dependencies in ascending id order, depth first, and report the first cycle found. Repeated ids count once. Nothing changes on failure.\n- POST /api/tasks/<id>/complete -> 200 and the task, now done. Unknown task 404; already done 409; blocked 409.\n- POST /api/tasks/<id>/reopen -> 200 and the task, no longer done (its status is then ready or blocked as computed). Unknown 404; not done 409; when any task that depends on it is done 409.\n- DELETE /api/tasks/<id> -> 204 with an empty body. Unknown 404; when any other task (done or not) depends on it 409. Deleting a task removes its own dependency links.\n- GET /api/plan -> 200 and {\"order\": [...], \"duration_hours\": int, \"critical_path\": [ids]}. Only tasks that are not done are planned; dependencies that are done are ignored, so done work takes 0 hours. \"order\" is a topological order of the open tasks (every task after the open tasks it depends on) built by always taking, among the tasks whose open dependencies are all already placed, the one with the lowest id. Each item is {\"id\",\"title\",\"estimate_hours\",\"earliest_start\",\"earliest_finish\"} where earliest_start is the largest earliest_finish among the task's open dependencies (0 if it has none) and earliest_finish = earliest_start + estimate_hours. duration_hours is the largest earliest_finish (0 when nothing is open). critical_path is built backwards: begin with the task having the largest earliest_finish (the lowest id if tied); then repeatedly move to the open dependency whose earliest_finish equals the current task's earliest_start (the lowest id if tied) until the current task has earliest_start 0; the result lists the ids from the first task to the last. It is [] when nothing is open.\n\nThe page (served at /) lists tasks with their status, shows the plan duration, and has forms to add a task and to complete one.",
+ "examples": [
+  {
+   "method": "POST",
+   "path": "/api/tasks",
+   "json": {
+    "title": "Design",
+    "estimate_hours": 4
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "status": "ready",
+    "depends_on": []
+   },
+   "save": {
+    "a": "id"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/tasks",
+   "json": {
+    "title": "Build",
+    "estimate_hours": 10,
+    "depends_on": [
+     "{a}"
+    ]
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "status": "blocked"
+   },
+   "save": {
+    "b": "id"
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/plan",
+   "expect_status": 200,
+   "expect_json": {
+    "duration_hours": 14
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/tasks/{a}/complete",
+   "expect_status": 200,
+   "expect_json": {
+    "status": "done"
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/tasks/{b}",
+   "expect_status": 200,
+   "expect_json": {
+    "status": "ready"
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/plan",
+   "expect_status": 200,
+   "expect_json": {
+    "duration_hours": 10
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/tasks?status=ready",
+   "expect_status": 200
+  }
+ ]
+}

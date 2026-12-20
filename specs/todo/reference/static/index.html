@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Todos</title>
+<style>
+  body { font-family: sans-serif; max-width: 480px; margin: 2rem auto; }
+  li { display: flex; gap: .5rem; align-items: center; padding: .25rem 0; }
+  li.done span { text-decoration: line-through; color: #888; }
+  form { display: flex; gap: .5rem; }
+  input[type=text] { flex: 1; }
+</style>
+</head>
+<body>
+<h1>Todos</h1>
+<form id="add"><input type="text" id="title" placeholder="What needs doing?"><button>Add</button></form>
+<ul id="list"></ul>
+<script>
+async function load() {
+  const todos = await (await fetch('/api/todos')).json();
+  const ul = document.getElementById('list');
+  ul.innerHTML = '';
+  for (const t of todos) {
+    const li = document.createElement('li');
+    if (t.done) li.className = 'done';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.checked = t.done;
+    cb.onchange = async () => {
+      await fetch('/api/todos/' + t.id, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({done: cb.checked})});
+      load();
+    };
+    const span = document.createElement('span'); span.textContent = t.title;
+    const del = document.createElement('button'); del.textContent = 'Delete';
+    del.onclick = async () => { await fetch('/api/todos/' + t.id, {method: 'DELETE'}); load(); };
+    li.append(cb, span, del);
+    ul.append(li);
+  }
+}
+document.getElementById('add').onsubmit = async (e) => {
+  e.preventDefault();
+  const title = document.getElementById('title').value;
+  await fetch('/api/todos', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({title})});
+  document.getElementById('title').value = '';
+  load();
+};
+load();
+</script>
+</body>
+</html>

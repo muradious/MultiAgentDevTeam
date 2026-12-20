@@ -1,0 +1,78 @@
+{
+ "id": "booking",
+ "title": "Room booking with overlap rules",
+ "difficulty": "hard",
+ "n_tests": 27,
+ "required_endpoints": [
+  "POST /api/rooms",
+  "GET /api/rooms",
+  "POST /api/bookings",
+  "GET /api/rooms/<id>/bookings",
+  "DELETE /api/bookings/<id>",
+  "GET /api/rooms/<id>/availability"
+ ],
+ "description": "Build a small room-booking web application.\n\nFeatures:\n- Staff add rooms; guests book a room for a range of dates; bookings can be cancelled. The UI shows the rooms with their active bookings, a form to add rooms, a form to book a room, and a way to cancel a booking.\n- Data is stored in a database with separate tables for rooms and bookings.\n- Dates are ISO calendar dates \"YYYY-MM-DD\". A booking covers the nights from start (inclusive) to end (exclusive).\n\nAPI (use exactly these paths):\n- POST /api/rooms with JSON {\"name\": str, \"capacity\": int} -> 201 and {\"id\", \"name\", \"capacity\"}. name must be a non-blank string and capacity an integer >= 1 (a boolean is not an integer), otherwise 400 with {\"error\": ...}.\n- GET /api/rooms -> 200, list of rooms ordered by id.\n- POST /api/bookings with JSON {\"room_id\": int, \"guest\": str, \"start\": str, \"end\": str, \"guests\": int} -> 201 and {\"id\", \"room_id\", \"guest\", \"start\", \"end\", \"guests\", \"status\": \"active\"}. Unknown room -> 404. guest must be a non-blank string, start and end valid dates with end after start, and guests an integer between 1 and the room's capacity, otherwise 400. If the room already has an active booking that overlaps the requested dates -> 409. Two bookings overlap when each starts before the other ends: a booking that ends on the day another starts does not overlap it. Cancelled bookings never block a room.\n- GET /api/rooms/<id>/bookings -> 200, the room's active bookings ordered by start date (then id); 404 if the room is unknown.\n- DELETE /api/bookings/<id> -> 200 and the booking with \"status\": \"cancelled\". Unknown booking -> 404. Already cancelled -> 409.\n- GET /api/rooms/<id>/availability?start=...&end=... -> 200 and {\"available\": true or false}; available is true when no active booking overlaps those dates. Missing or invalid start or end, or end not after start -> 400. Unknown room -> 404.\n\nThe UI (served at /) must show rooms with their active bookings and let the user add rooms, book and cancel.",
+ "examples": [
+  {
+   "method": "POST",
+   "path": "/api/rooms",
+   "json": {
+    "name": "Blue",
+    "capacity": 2
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "name": "Blue",
+    "capacity": 2
+   },
+   "save": {
+    "room": "id"
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/api/bookings",
+   "json": {
+    "room_id": "{room}",
+    "guest": "Ann",
+    "start": "2027-01-10",
+    "end": "2027-01-12",
+    "guests": 2
+   },
+   "expect_status": 201,
+   "expect_json": {
+    "status": "active",
+    "guest": "Ann"
+   },
+   "save": {
+    "booking": "id"
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/rooms/{room}/availability?start=2027-01-12&end=2027-01-14",
+   "expect_status": 200,
+   "expect_json": {
+    "available": true
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/rooms/{room}/bookings",
+   "expect_status": 200
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/bookings/{booking}",
+   "expect_status": 200,
+   "expect_json": {
+    "status": "cancelled"
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/rooms",
+   "expect_status": 200
+  }
+ ]
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blog</title>
+<style>
+  body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; }
+  article { border-bottom: 1px solid #ddd; padding: .5rem 0; }
+</style>
+</head>
+<body>
+<h1>Blog</h1>
+<fieldset><legend>New post</legend>
+  <input id="pt" placeholder="Title"> <input id="pb" placeholder="Body"> <button onclick="addPost()">Publish</button></fieldset>
+<div id="msg"></div>
+<div id="posts"></div>
+<script>
+const J = {'Content-Type': 'application/json'};
+async function load() {
+  const posts = await (await fetch('/api/posts')).json();
+  const out = [];
+  for (const p of posts) {
+    const full = await (await fetch(`/api/posts/${p.id}`)).json();
+    out.push(`<article><h3>${p.title} (${p.comment_count} comments)</h3><p>${p.body}</p>` +
+      full.comments.map(c => `<div>${c.author}: ${c.text} <button onclick="delComment(${c.id})">x</button></div>`).join('') +
+      `<input id="a${p.id}" placeholder="Name"> <input id="t${p.id}" placeholder="Comment">` +
+      `<button onclick="addComment(${p.id})">Comment</button> <button onclick="delPost(${p.id})">Delete post</button></article>`);
+  }
+  document.getElementById('posts').innerHTML = out.join('');
+}
+async function send(url, method, body) {
+  const r = await fetch(url, {method, headers: J, body: body ? JSON.stringify(body) : undefined});
+  if (!r.ok) { document.getElementById('msg').textContent = 'Error: ' + (await r.json()).error; }
+  load();
+}
+function addPost() { send('/api/posts', 'POST', {title: pt.value, body: pb.value}); }
+function addComment(id) { send(`/api/posts/${id}/comments`, 'POST', {author: document.getElementById('a' + id).value, text: document.getElementById('t' + id).value}); }
+function delComment(id) { send(`/api/comments/${id}`, 'DELETE'); }
+function delPost(id) { send(`/api/posts/${id}`, 'DELETE'); }
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "contract": {
+    "tables": [
+      {"name": "books", "columns": ["id INTEGER PRIMARY KEY AUTOINCREMENT", "title TEXT NOT NULL", "author TEXT NOT NULL", "copies INTEGER NOT NULL"]},
+      {"name": "members", "columns": ["id INTEGER PRIMARY KEY AUTOINCREMENT", "name TEXT NOT NULL"]},
+      {"name": "loans", "columns": ["id INTEGER PRIMARY KEY AUTOINCREMENT", "book_id INTEGER NOT NULL", "member_id INTEGER NOT NULL", "returned INTEGER NOT NULL DEFAULT 0"]}
+    ],
+    "endpoints": [
+      {"method": "POST", "path": "/api/books", "request": "{title, author, copies}", "response": "{id,title,author,copies,available}", "status": "201", "errors": "400 invalid input"},
+      {"method": "GET", "path": "/api/books", "request": "none", "response": "[book]", "status": "200", "errors": ""},
+      {"method": "GET", "path": "/api/books/<id>", "request": "none", "response": "book", "status": "200", "errors": "404"},
+      {"method": "POST", "path": "/api/members", "request": "{name}", "response": "{id,name}", "status": "201", "errors": "400 blank name"},
+      {"method": "POST", "path": "/api/loans", "request": "{book_id, member_id}", "response": "{id,book_id,member_id,returned}", "status": "201", "errors": "404 unknown book/member, 409 none available or duplicate active loan"},
+      {"method": "POST", "path": "/api/loans/<id>/return", "request": "none", "response": "{id,book_id,member_id,returned}", "status": "200", "errors": "404 unknown, 409 already returned"}
+    ]
+  },
+  "tasks": [
+    {"id": "T1", "owner": "db", "description": "books, members, loans tables"},
+    {"id": "T2", "owner": "backend", "description": "implement all six endpoints; available = copies minus active loans"},
+    {"id": "T3", "owner": "frontend", "description": "catalogue with availability, forms to add books/members, borrow and return"}
+  ]
+}
