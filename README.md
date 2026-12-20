@@ -88,7 +88,7 @@ All three modes share one cache per (spec, seed), so they start from the same fi
 python evaluate.py --provider ollama --model qwen-coder-ctx --mode coordinator --spec todo,library,blog --seeds 3 --out results_coordinator
 ```
 
-## Modes (these are your experiments)
+## Modes (Our Experiments)
 
 | mode | what it is | answers |
 |---|---|---|
